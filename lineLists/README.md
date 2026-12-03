@@ -9,6 +9,11 @@ Set up drp_stella and obs_pfs (with the stack's `setup -k -j -r`) before running
 anything here. The defaults are the butler repo `/work/datastore` on the Hilo
 cluster and the collections named below.
 
+Build obs_pfs with `scons` before using it with `pipetask` (`reduceArcs.sh`). A
+clone or worktree that hasn't been built has no `python/lsst/obs/pfs/version.py`,
+and the reduction fails with `ModuleNotFoundError: No module named
+'lsst.obs.pfs.version'`.
+
 ## PIPE2D-2004: regenerated PFI lists
 
 The PFI lamps' lists (`Ar.txt`, `Kr.txt`, `Ne.txt`, `Xe.txt`, `HgCd.txt`) were
