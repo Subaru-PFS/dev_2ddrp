@@ -54,3 +54,22 @@ scale.
 The Python scripts take `--repo`, `--collection` (default
 `u/rhl/pfi-arcs-master2`) and `--lists` (default obs_pfs's `pfs/lineLists`), and
 print to stdout.
+
+## PIPE2D-2054: IIS Kr exposure-time sweep
+
+The sweep of 2026-12-02 (opdb group 1411, visits 157540-157551: two exposures
+at each IIS Kr lamp-on time of 5, 10, 15, 20, 40 and 80 s) set the IIS Kr times
+in ENG_DATA-4 (7 s for r, and for m untested; 80 s for b and n), and measured the lamp-time
+offset and the r arm's nonlinearity. Set up drp_stella and obs_pfs first; the
+Python scripts read and write in the current directory.
+
+| script | what it does |
+|---|---|
+| `reduceIisKrSweep.sh <collection> [<repo>] [<processes>]` | reduces the sweep as `reduceArcs.sh` reduces the PFI arcs; the calibration inputs are in `iisKrInputs.txt`. `u/rhl/iis-kr-sweep2` was made this way |
+| `iisKrSweep.py [--collection COLL]` | per visit, the brightest-fibre peak of each arm's brightest Kr_IIS line, and the per-line rates; writes `iisKrSweep.csv` |
+| `iisKrSweepLinearity.py` | from `iisKrSweep.csv`: the effective lamp time (b and n fluxes against the 80 s pair) and the r arm's peak nonlinearity |
+| `krIisPredict.py` | the unsaturated peaks of the saturated Kr r-arm lines in IIS visit 149798 (86 s), from the unsaturated lines scaled by `Kr.txt`; Ar 148141 checks the method |
+
+With obs_pfs master's lists, `iisKrSweep.py` prints the same table as the
+original run, and `iisKrSweepLinearity.py`'s effective lamp times agree to
+0.01 s (Kr_IIS.txt gained one bright measured line).
