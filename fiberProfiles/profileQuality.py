@@ -13,10 +13,11 @@ Extracts the quartz with the given fiber profiles, builds the model image
 
 2. Width and centre in blocks of rows along each trace, as a fraction of
    the peak: symmetric (core - wings) and antisymmetric (right - left) parts,
-   with the rms over blocks, the rms expected from the noise (variance plane)
-   and the excess. Trace-centre errors appear in the antisymmetric part. Also
-   the correlation of the block patterns between neighbouring fibers and
-   between neighbouring blocks.
+   with the rms over all blocks of all fibers and along the traces (each
+   fiber's mean removed), the rms expected from the noise (variance plane), and
+   the excess over the noise. Trace-centre errors appear in the antisymmetric
+   part. Also the correlation of the block patterns between fibers that are
+   neighbours on the detector, and between neighbouring blocks.
 
 3. Extracted flux against the trace's sub-pixel phase (the trace centre
    minus the nearest pixel centre), for optimal extraction and a +/-8 px box,
@@ -51,8 +52,13 @@ def blockMean(values, block):
 
 
 def rowMean(values, select):
-    """Mean of values over the selected pixels in each row (ignoring NaNs)"""
-    return np.nansum(values*select, axis=1)/select.sum(axis=1)
+    """Mean of values over the selected pixels in each row (ignoring NaNs)
+
+    Rows with no finite selected values give NaN.
+    """
+    num = np.sum(select & np.isfinite(values), axis=1)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.where(num > 0, np.nansum(values*select, axis=1)/num, np.nan)
 
 
 def excessRms(values, noise):
@@ -60,10 +66,16 @@ def excessRms(values, noise):
     return np.sqrt(max(np.nanvar(values) - np.nanmean(noise**2), 0.0))
 
 
-def neighbourCorrelation(patterns):
-    """Correlation of the patterns of neighbouring fibers (rows of patterns)"""
+def neighbourCorrelation(patterns, adjacent):
+    """Correlation of the patterns of neighbouring fibers
+
+    ``patterns`` has a row per fiber, in order across the detector;
+    ``adjacent[i]`` says whether fibers ``i`` and ``i + 1`` are neighbours.
+    """
     patterns = np.nan_to_num(patterns)
-    return np.corrcoef(patterns[:-1].ravel(), patterns[1:].ravel())[0, 1]
+    if not np.any(adjacent):
+        return np.nan
+    return np.corrcoef(patterns[:-1][adjacent].ravel(), patterns[1:][adjacent].ravel())[0, 1]
 
 
 def lagCorrelation(patterns):
@@ -170,28 +182,38 @@ def main():
         rr[~good] = np.nan
         vv[~good] = np.nan
         peak = np.nanmax(model[yy[:, None], xx], axis=1)
+        peak = np.where(np.isfinite(peak) & (peak > 0), peak, np.nan)
         core = np.abs(dx) <= 1
         wing = (np.abs(dx) >= 1.5) & (np.abs(dx) <= 3)
         left = (dx >= -3) & (dx <= -1)
         right = (dx >= 1) & (dx <= 3)
         ss = (rowMean(rr, core) - rowMean(rr, wing))/peak
         aa = (rowMean(rr, right) - rowMean(rr, left))/peak
-        vs = (np.nansum(vv*core, 1)/core.sum(1)**2 + np.nansum(vv*wing, 1)/wing.sum(1)**2)/peak**2
-        va = (np.nansum(vv*right, 1)/right.sum(1)**2 + np.nansum(vv*left, 1)/left.sum(1)**2)/peak**2
+        # Variance of the mean residual over the selected pixels (NaN for bad rows)
+        vs = (rowMean(vv, core)/core.sum(1) + rowMean(vv, wing)/wing.sum(1))/peak**2
+        va = (rowMean(vv, right)/right.sum(1) + rowMean(vv, left)/left.sum(1))/peak**2
         sym.append(blockMean(ss, args.block))
         asym.append(blockMean(aa, args.block))
         symNoise.append(np.sqrt(blockMean(vs, args.block)/args.block))
         asymNoise.append(np.sqrt(blockMean(va, args.block)/args.block))
     sym, asym, symNoise, asymNoise = map(np.array, (sym, asym, symNoise, asymNoise))
-    print(f"Blocks of {args.block} rows (rows {yy[0]}–{yy[-1]}), fraction of peak:")
-    print(f"   symmetric (core − wing): mean {100*np.nanmean(sym):+.3f}  rms {100*np.nanstd(sym):.3f}  "
-          f"noise {100*np.sqrt(np.nanmean(symNoise**2)):.3f}  excess {100*excessRms(sym, symNoise):.3f}")
-    print(f"   antisymmetric (right − left): mean {100*np.nanmean(asym):+.3f}  rms {100*np.nanstd(asym):.3f}  "
-          f"noise {100*np.sqrt(np.nanmean(asymNoise**2)):.3f}  excess {100*excessRms(asym, asymNoise):.3f}")
     symPattern = sym - np.nanmean(sym, axis=1, keepdims=True)
     asymPattern = asym - np.nanmean(asym, axis=1, keepdims=True)
+    print(f"Blocks of {args.block} rows (rows {yy[0]}–{yy[-1]}), fraction of peak; "
+          f"rms over all blocks / along the traces (each fiber's mean removed):")
+    for label, values, pattern, noise in (("symmetric (core − wing)", sym, symPattern, symNoise),
+                                          ("antisymmetric (right − left)", asym, asymPattern, asymNoise)):
+        print(f"   {label}: mean {100*np.nanmean(values):+.3f}  "
+              f"rms {100*np.nanstd(values):.3f} / {100*np.nanstd(pattern):.3f}  "
+              f"noise {100*np.sqrt(np.nanmean(noise**2)):.3f}  "
+              f"excess {100*excessRms(values, noise):.3f} / {100*excessRms(pattern, noise):.3f}")
+    # Fibers are neighbours if they're no further apart than 1.5 times the median spacing
+    xMid = np.array([detectorMap.getXCenter(int(ff), height/2) for ff in fiberId])
+    spacing = np.abs(np.diff(xMid))
+    adjacent = spacing < 1.5*np.median(spacing)
     print(f"   correlation (each fiber's mean removed): neighbouring fibers sym "
-          f"{neighbourCorrelation(symPattern):+.2f} asym {neighbourCorrelation(asymPattern):+.2f}; "
+          f"{neighbourCorrelation(symPattern, adjacent):+.2f} asym "
+          f"{neighbourCorrelation(asymPattern, adjacent):+.2f}; "
           f"neighbouring blocks sym {lagCorrelation(symPattern):+.2f} asym {lagCorrelation(asymPattern):+.2f}")
 
     # 3. Flux against sub-pixel phase

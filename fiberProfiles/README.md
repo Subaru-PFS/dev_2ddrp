@@ -14,7 +14,8 @@ Extracts a quartz exposure with a set of fiber profiles, builds the model image
    fibers, for each profile swath. Negative means the profiles are too narrow.
 2. **Width and centre in blocks of rows** (default 32): the symmetric (core −
    wing) and antisymmetric (right − left) residuals as a fraction of the peak,
-   with the scatter expected from the variance plane and the excess over it.
+   with the scatter expected from the variance plane and the excess over it, for
+   all blocks of all fibers and along the traces (each fiber's mean removed).
    Trace-centre errors show up in the antisymmetric part; the correlations
    between neighbouring fibers and neighbouring blocks show whether they are
    shared.
@@ -42,9 +43,10 @@ light treatments. Compare profile sets on the same exposure.
 The profile nodes were fitted assuming linear interpolation but evaluated with
 a cubic spline, making the traces too narrow by h²/6 in σ² (0.0185 px² for
 oversample 3). On the quartz 153013 r1 (cleaned the same way as the profiles'
-inputs), the width went from −0.52% (old fit) to −0.03% (spline-basis fit), the
-width excess over noise from 0.02% to 0.00%, and the opt − box phase ripple from
-0.018% to 0.015% peak-to-peak. On the `u/rhl/shaka-r31-opt` calexp (a different
-scattered-light treatment) the width moves by the same amount, −0.19% → +0.37%.
+inputs), the width went from −0.52% (old fit) to −0.03% (spline-basis fit), and
+the opt − box phase ripple from 0.018% to 0.015% peak-to-peak. On the
+`u/rhl/shaka-r31-opt` calexp (a different scattered-light treatment) the width
+moves by about the same amount, −0.19% → +0.37%, and the excess of the width
+along the traces over the noise goes from 0.04% to 0.00%.
 The centre errors (antisymmetric excess ~0.5% of peak, largest at x 1890–2200)
 are unchanged; they are not a profile problem.
