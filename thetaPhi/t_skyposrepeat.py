@@ -1,19 +1,22 @@
 """Do the sky-line offsets that change from visit to visit repeat when a fibre returns to the same place?
 
-The nightly Ne arcs (taken at home) predict only ~10-25% of the sky's night-to-night offsets (t_nenightly.py).  If the rest
-is position-dependent (errors in the theta/phi throughput model, or fine structure fixed in the focal plane such as dust)
-it should repeat with position.  For each run in RUNS, the sky tables of way WAY (skydecomp_r{TAG}{WAY}allCp2.npz, PFI
-positions from skyab_r{TAG}{WAY}all.npz):  each visit's residuals, in %, less a robust order-4 polynomial in the PFI (x, y)
-and a constant per spectrograph;  then each fibre's run median is removed, leaving e, the visit-to-visit offsets.
-  1. Same fibre, pairs of visits on different nights:  mean of e_i e_j (covariance) and its ratio to the variance of e
-     (a correlation), binned by the distance between the fibre's PFI positions in the two visits.
-  2. Different fibres, visits on different nights, within 0.5 mm of each other:  the same, binned by distance (the dust
+The nightly Ne arcs (taken at home) predict only ~10-25% of the sky's night-to-night offsets (t_nenightly.py).
+If the rest is position-dependent (errors in the theta/phi throughput model, or fine structure fixed in the
+focal plane such as dust) it should repeat with position.  For each run in RUNS, the sky tables of way WAY
+(skydecomp_r{TAG}{WAY}allCp2.npz, PFI positions from skyab_r{TAG}{WAY}all.npz):  each visit's residuals, in %,
+less a robust order-4 polynomial in the PFI (x, y) and a constant per spectrograph;  then each fibre's run
+median is removed, leaving e, the visit-to-visit offsets.
+  1. Same fibre, pairs of visits on different nights:  mean of e_i e_j (covariance) and its ratio to the
+     variance of e (a correlation), binned by the distance between the fibre's PFI positions in the two
+     visits.
+  2. Different fibres, visits on different nights, within 0.5 mm of each other:  the same, binned by distance
+     (the dust
      signature:  structure fixed in the focal plane, seen by whichever fibre lands there).
 With MINBS (mm), points within MINBS of any black spot (pfs_instdata's pfi/dot/black_dots_mm.csv, as pbutler's
-"black_dots") are ignored, as in the quartz analysis (1.2 mm:  the penumbra is fixed in the focal plane, so it would look
-like dust).
-Errors are from the scatter of the per-fibre means (1), or of the per-visit-pair means (2), so pairs aren't counted as
-independent.
+"black_dots") are ignored, as in the quartz analysis (1.2 mm:  the penumbra is fixed in the focal plane, so it
+would look like dust).
+Errors are from the scatter of the per-fibre means (1), or of the per-visit-pair means (2), so pairs aren't
+counted as independent.
 
 Usage: t_skyposrepeat.py OUTDIR [WAY [MINBS]]
 """
@@ -57,13 +60,15 @@ def lessSmooth(r, x, y, spec, order=4, nIter=3):
 
 
 def binned(keys, prods, groups, edges):
-    """for each bin of keys:  (number of pairs, mean product, its error from the scatter of the per-group means)"""
+    """for each bin of keys:  (number of pairs, mean product, its error from the scatter of the per-group
+    means)"""
     out = []
     b = np.digitize(keys, edges) - 1
     for k in range(len(edges) - 1):
-        l = b == k
+        l = b == k  # noqa: E741
         if l.sum() < 50:
-            out.append((l.sum(), np.nan, np.nan));  continue
+            out.append((l.sum(), np.nan, np.nan))
+            continue
         g, inv = np.unique(groups[l], return_inverse=True)
         means = np.bincount(inv, prods[l])/np.bincount(inv)
         out.append((l.sum(), prods[l].mean(), means.std()/np.sqrt(len(g))))
@@ -82,13 +87,15 @@ for run, tag in RUNS.items():
         dist = np.full(X.shape, np.nan)
         dist[okxy] = cKDTree(bs).query(np.c_[X[okxy], Y[okxy]])[0]
         near = okxy & (dist < MINBS)
-        print(f"{run}:  {near[np.isfinite(R)].mean():.1%} of measured points within {MINBS} mm of a black spot, ignored", flush=True)
+        print(f"{run}:  {near[np.isfinite(R)].mean():.1%} of measured points within {MINBS} mm of a black "
+              "spot, ignored", flush=True)
         R = np.where(near, np.nan, R)
     F = np.array([lessSmooth(R[j], X[j], Y[j], spec) for j in range(len(R))])
     with np.errstate(all="ignore"):
         E = F - np.nanmedian(F, axis=0)
     var = np.nanmean(E**2)
-    print(f"{run}:  {len(R)} visits, {len(set(day))} nights, {np.isfinite(E).sum(1).mean():.0f} fibres per visit;  "
+    print(f"{run}:  {len(R)} visits, {len(set(day))} nights, {np.isfinite(E).sum(1).mean():.0f} fibres per "
+          "visit;  "
           f"rms of e {np.sqrt(var):.3f}% (robust {rr(E):.3f}%)", flush=True)
     # 1. same fibre, different nights
     keys, prods, groups = [], [], []
@@ -117,7 +124,8 @@ for run, tag in RUNS.items():
     g2 = np.minimum(jj[p], jj[q])*100000 + np.maximum(jj[p], jj[q])
     allRes["cross"].append((keys2, prods2, g2 + 10**10*list(RUNS).index(run), var))
 
-    for lab, (kk, pp, gg, v_), edges in (("same fibre", allRes["same"][-1], EDGES1), ("other fibres", allRes["cross"][-1], EDGES2)):
+    for lab, (kk, pp, gg, v_), edges in (("same fibre", allRes["same"][-1], EDGES1),
+                                         ("other fibres", allRes["cross"][-1], EDGES2)):
         print(f"   {lab}, other nights:  correlation (mean e_i e_j / var e) by distance (mm)")
         for (lo, hi), (n, m, s) in zip(zip(edges[:-1], edges[1:]), binned(kk, pp, gg, edges)):
             print(f"      {lo:5.2f}-{hi:5.2f}:  {n:8d} pairs  {m/v_:+.3f} +- {s/v_:.3f}")
