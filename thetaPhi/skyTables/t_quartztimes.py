@@ -1,8 +1,8 @@
 """When each quartz reference set was taken (its first visit's pfs_visit.issued_at, from the opDB)
 
-The sets are the nonzero quartzNight entries (a set's first quartz visit) of OUTDIR/quartzref_TABLE.npz, written by
-t_skybeta.py.  Saved as OUTDIR/quartztimes.npz:  visit, mjd (UTC);  sets already in the file are kept.  t_finegp.py
-reads it.  (In the analysis this file was a by-product of t_quartztime.py.)
+The sets are the nonzero quartzNight entries (a set's first quartz visit) of OUTDIR/quartzref_TABLE.npz,
+written by t_skybeta.py.  Saved as OUTDIR/quartztimes.npz:  visit, mjd (UTC);  sets already in the file are
+kept.  t_finegp.py reads it.  (In the analysis this file was a by-product of t_quartztime.py.)
 
 Usage: t_quartztimes.py OUTDIR TABLE ...      (TABLE e.g. r31iG6all)
 """

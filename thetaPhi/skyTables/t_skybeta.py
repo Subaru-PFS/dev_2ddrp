@@ -1,12 +1,14 @@
-"""alpha and beta from a skyNorms set referenced to each night's home quartz flats:  sky/quartz - 1 = alpha*s - beta*delta
+"""alpha and beta from a skyNorms set referenced to each night's home quartz flats:
+sky/quartz - 1 = alpha*s - beta*delta
 
-The quartz references come from the pfsMerged of the home flats reduced with the same calibs (and fiberNorms) as the
-skyNorms (thetaphi's getQuartzReference, which rejects quartz with a gradient across the PFI;  n.b. the notebook's
-reader uses butlers["drp"], but we need the butler of COLLECTION).  They are cached in OUTDIR/quartzref_TAG.npz:  delete
-it to rebuild them.  Uses the thetaphi module (../thetaphi), not the notebook.
+The quartz references come from the pfsMerged of the home flats reduced with the same calibs (and fiberNorms)
+as the skyNorms (thetaphi's getQuartzReference, which rejects quartz with a gradient across the PFI;  n.b. the
+notebook's reader uses butlers["drp"], but we need the butler of COLLECTION).  They are cached in
+OUTDIR/quartzref_TAG.npz:  delete it to rebuild them.  Uses the thetaphi module (../thetaphi), not the
+notebook.
 
-Usage: t_skybeta.py OUTDIR TAG COLLECTION [ARM]   (reads OUTDIR/skyab_TAG.npz, written by t_skyab.py;  ARM: r;  an old
-       first argument NBPATH is ignored)
+Usage: t_skybeta.py OUTDIR TAG COLLECTION [ARM]   (reads OUTDIR/skyab_TAG.npz, written by t_skyab.py;  ARM: r;
+       an old first argument NBPATH is ignored)
 """
 import os
 import sys
@@ -16,7 +18,7 @@ import warnings
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))   # the thetaphi package
-from thetaphi import core as tp
+from thetaphi import core as tp  # noqa: E402
 
 warnings.simplefilter("ignore")
 args = [a for a in sys.argv[1:] if not a.endswith(".ipynb")]
@@ -41,14 +43,18 @@ except (FileNotFoundError, AssertionError):
     nQuartz = np.array([len(qv) for qv in ffs.quartzVisits])
     quartzNight = np.array([min(qv) if qv else 0 for qv in ffs.quartzVisits])
     np.savez(refFile, visits=d["visits"], reference=reference, nQuartz=nQuartz, quartzNight=quartzNight)
-print(f"{TAG}: quartz references for {np.sum(nQuartz > 0)}/{len(nQuartz)} visits;  quartz visits per reference: "
+print(f"{TAG}: quartz references for {np.sum(nQuartz > 0)}/{len(nQuartz)} visits;  quartz visits per "
+      f"reference: "
       f"{dict(zip(*np.unique(nQuartz, return_counts=True)))}")
 
 SKY = 2   # TargetType.SKY
 twilight = np.char.startswith(d["designName"].astype(str), "sky_field")
-rOnlyFile = f"{S}/{TAG}_ronly_visits.txt"   # visits measured in the r-only run (the rest come from the b+r parent)
-rOnly = np.isin(d["visits"], np.loadtxt(rOnlyFile, dtype=int)) if os.path.exists(rOnlyFile) else np.ones(len(d["visits"]), bool)
-use = (selection(d) & (d["ttype"] == SKY) & ~d["isHomeVisit"][:, None] & rOnly[:, None] & np.isfinite(reference)
+# visits measured in the r-only run (the rest come from the b+r parent)
+rOnlyFile = f"{S}/{TAG}_ronly_visits.txt"
+rOnly = (np.isin(d["visits"], np.loadtxt(rOnlyFile, dtype=int)) if os.path.exists(rOnlyFile)
+         else np.ones(len(d["visits"]), bool))
+use = (selection(d) & (d["ttype"] == SKY) & ~d["isHomeVisit"][:, None] & rOnly[:, None]
+       & np.isfinite(reference)
        & np.isfinite(d["delta"]) & (d["runs"] != "")[:, None])
 
 
@@ -56,21 +62,25 @@ def fit(visitOk, label, doFP=False):
     D, P1, P2, VS = [], [], [], []
     for j in np.where(visitOk)[0]:
         for sm in np.unique(d["spec"]):
-            l = use[j] & (d["spec"] == sm)
-            if l.sum() < 10:
+            sel = use[j] & (d["spec"] == sm)
+            if sel.sum() < 10:
                 continue
-            y = (1 + d["vals"][j, l])/reference[j, l] - 1
-            a1, a2 = d["s"][j, l], -d["delta"][j, l]
+            y = (1 + d["vals"][j, sel])/reference[j, sel] - 1
+            a1, a2 = d["s"][j, sel], -d["delta"][j, sel]
             if doFP:
-                y, a1, a2 = (removeFP(v, d["xs"][j, l], d["ys"][j, l], order=1) for v in (y, a1, a2))
-            D.append(y); P1.append(a1); P2.append(a2); VS.append(np.full(l.sum(), j*10 + sm))
+                y, a1, a2 = (removeFP(v, d["xs"][j, sel], d["ys"][j, sel], order=1) for v in (y, a1, a2))
+            D.append(y)
+            P1.append(a1)
+            P2.append(a2)
+            VS.append(np.full(sel.sum(), j*10 + sm))
     D, P1, P2, VS = map(np.concatenate, (D, P1, P2, VS))
     out = []
-    for x in (D, P1, P2):   # remove each (visit, spectrograph)'s median, as the skyNorms are relative to its sky model
+    # remove each (visit, spectrograph)'s median, as the skyNorms are relative to its sky model
+    for x in (D, P1, P2):
         x = x.copy()
         for v in np.unique(VS):
-            l = VS == v
-            x[l] -= np.nanmedian(x[l])
+            sel = VS == v
+            x[sel] -= np.nanmedian(x[sel])
         out.append(x)
     dd, a1, a2 = out
     ok = np.isfinite(dd) & np.isfinite(a1) & np.isfinite(a2)
@@ -90,8 +100,10 @@ def fit(visitOk, label, doFP=False):
         b = np.concatenate([idx[v] for v in rng.choice(uv, len(uv))])
         boot.append(np.linalg.lstsq(A[b], dd[ok][b], rcond=None)[0])
     err = np.std(boot, axis=0)
-    print(f"   {label}: {ok.sum()} points, {len(uv)} visits;  alpha = {coef[0]:.3f} +- {err[0]:.3f},  beta = {coef[1]:.3f} +- "
-          f"{err[1]:.3f};  rms data {100*rr(dd[ok]):.2f}%, s {100*rr(a1[ok]):.2f}%, delta {100*rr(a2[ok]):.2f}%, residual "
+    print(f"   {label}: {ok.sum()} points, {len(uv)} visits;  alpha = {coef[0]:.3f} +- {err[0]:.3f},  beta = "
+          f"{coef[1]:.3f} +- "
+          f"{err[1]:.3f};  rms data {100*rr(dd[ok]):.2f}%, s {100*rr(a1[ok]):.2f}%, delta "
+          f"{100*rr(a2[ok]):.2f}%, residual "
           f"{100*rr(dd[ok] - A @ coef):.2f}%")
     return coef
 

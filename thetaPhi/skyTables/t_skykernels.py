@@ -1,11 +1,13 @@
-"""Each fibre's line-profile kernel per run, from the Alard-Lupton fits of its sky visits (t_skynormfit.py's F6)
+"""Each fibre's line-profile kernel per run, from the Alard-Lupton fits of its sky visits
+(t_skynormfit.py's F6)
 
-For each visit and fibre t_skynormfit.py fits the sky model convolved with a kernel of half-width 6 pixels (delta-function
-basis;  in r its coefficients linear in wavelength:  c + c' t).  Each kernel is normalised to sum(c) = 1;  each fibre's
-kernel for a run is the median over the run's visits whose F6 scale is within MAXDEV of the visit's median scale.  Saved as
+For each visit and fibre t_skynormfit.py fits the sky model convolved with a kernel of half-width 6 pixels
+(delta-function basis;  in r its coefficients linear in wavelength:  c + c' t).  Each kernel is normalised to
+sum(c) = 1;  each fibre's kernel for a run is the median over the run's visits whose F6 scale is within MAXDEV
+of the visit's median scale.  Saved as
 OUTDIR/kernels_ARMTAG.npz (fiberId;  kernel_RUN (nFib, 2, 13) for each run, RUN the month, e.g. 202607), for
-t_skynormfit.py's G6 (environment variable KFILE).  Also prints each run's kernels' width and first moment, and how they
-differ between fibres.
+t_skynormfit.py's G6 (environment variable KFILE).  Also prints each run's kernels' width and first moment,
+and how they differ between fibres.
 
 Usage: t_skykernels.py OUTDIR TAG [ARM]
 """
@@ -24,7 +26,8 @@ day = dict(zip(ab["visits"].tolist(), ab["dayObs"].tolist()))
 KEY = os.environ.get("KERNELKEY", "F6kernel")          # or F6gkernel, the grouped kernels;  saved with OUTTAG
 OUTTAG = os.environ.get("OUTTAG", "")
 K = z[KEY].astype(float)                                # visit, fibre, 2, 13
-KSEG = int(os.environ.get("KSEG", "0"))     # kernels per segment (t_skynormfit.py KSEG):  each row normalised to unit sum
+# kernels per segment (t_skynormfit.py KSEG):  each row normalised to unit sum
+KSEG = int(os.environ.get("KSEG", "0"))
 with np.errstate(all="ignore"):
     norm = K[:, :, 0, :].sum(axis=2) if KSEG == 0 else np.nanmean(K.sum(axis=3), axis=2)
     Kn = K/norm[:, :, None, None] if KSEG == 0 else K/K.sum(axis=3)[..., None]
@@ -34,11 +37,14 @@ runs = np.array([day[int(v)]//100 for v in z["visits"]])
 DAYOBS = os.environ.get("DAYOBS")          # only these nights' visits (comma-separated dayObs)
 if DAYOBS:
     ok &= np.isin([day[int(v)] for v in z["visits"]], [int(d) for d in DAYOBS.split(",")])[:, None]
-if os.environ.get("VISITPARITY"):          # even/odd:  only visits with that parity of visit number (split-half kernels)
+# even/odd:  only visits with that parity of visit number (split-half kernels)
+if os.environ.get("VISITPARITY"):
     ok &= (np.asarray(z["visits"]) % 2 == (os.environ["VISITPARITY"] == "odd"))[:, None]
-KMEAN = int(os.environ.get("KMEAN", "0"))  # combine the visits' kernels by a clipped mean (5 sigma about the median) instead
+# combine the visits' kernels by a clipped mean (5 sigma about the median) instead
+KMEAN = int(os.environ.get("KMEAN", "0"))
 out = {"fiberId": z["fiberId"]}
-if os.environ.get("KABS"):                      # fitted with t_skynormfit.py's KABS:  the fixed wavelength coordinate (nm)
+# fitted with t_skynormfit.py's KABS:  the fixed wavelength coordinate (nm)
+if os.environ.get("KABS"):
     out["wavelengthCoord"] = np.array({"r": (800.0, 170.0), "b": (515.0, 135.0)}[ARM])
 if KSEG > 0:
     out["segments"] = KSEG
@@ -46,13 +52,16 @@ if os.environ.get("KSEGNM"):                    # segments in wavelength (t_skyn
     fe = np.array([float(x) for x in os.environ["KSEGNM"].split(",")])
     out["segmentMapEdges"], out["segmentMapRows"] = fe, np.arange(len(fe) + 1)
     out["segmentMapNames"] = np.array([f"seg{q}" for q in range(len(fe) + 1)])
-if os.environ.get("KFAM"):                      # per-family kernels (t_skynormfit.py KFAM):  the wavelength map
+# per-family kernels (t_skynormfit.py KFAM):  the wavelength map
+if os.environ.get("KFAM"):
     import famap
     fe, fr, fn = famap.familyMap(sys.argv[3])
     out["segmentMapEdges"], out["segmentMapRows"], out["segmentMapNames"] = fe, fr, np.array(fn)
-if os.environ.get("KNODESNM"):                  # kernels at wavelength nodes (t_skynormfit.py KNODESNM):  the prototype's
+# kernels at wavelength nodes (t_skynormfit.py KNODESNM):  the prototype's
+if os.environ.get("KNODESNM"):
     out["segmentNodes"] = np.array([float(x) for x in os.environ["KNODESNM"].split(",")])   # segmentNodes
-if os.environ.get("KSEGEDGES"):                 # unequal segments (t_skynormfit.py KSEGEDGES):  their interior edges
+# unequal segments (t_skynormfit.py KSEGEDGES):  their interior edges
+if os.environ.get("KSEGEDGES"):
     out["segmentEdges"] = np.array([float(x) for x in os.environ["KSEGEDGES"].split(",")])
 x = np.arange(-(K.shape[-1]//2), K.shape[-1]//2 + 1)          # the taps (any half-width)
 
@@ -76,6 +85,8 @@ for r in np.unique(runs):
     with np.errstate(all="ignore"):
         m1 = np.sum(k[:, 0]*x, axis=1)
         w = np.sqrt(np.sum(k[:, 0]*(x - m1[:, None])**2, axis=1))
-    print(f"{ARM}{TAG} run {r}:  {sel.sum()} visits;  kernels for {np.isfinite(k[:, 0, 0]).sum()} fibres;  first moment median "
-          f"{np.nanmedian(m1):+.3f} px (rms over fibres {rr(m1):.3f});  rms width median {np.nanmedian(w):.3f} px (over fibres {rr(w):.3f})")
+    print(f"{ARM}{TAG} run {r}:  {sel.sum()} visits;  kernels for {np.isfinite(k[:, 0, 0]).sum()} fibres;  "
+          f"first moment median "
+          f"{np.nanmedian(m1):+.3f} px (rms over fibres {rr(m1):.3f});  rms width median "
+          f"{np.nanmedian(w):.3f} px (over fibres {rr(w):.3f})")
 np.savez(f"{S}/kernels{OUTTAG}_{ARM}{TAG}.npz", **out)

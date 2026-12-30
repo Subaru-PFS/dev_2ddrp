@@ -13,7 +13,8 @@ def rr(x):
     x = np.asarray(x)[np.isfinite(x)]
     if len(x) < 5:
         return np.nan
-    q = np.percentile(x, [25, 75]); return 0.741*(q[1] - q[0])
+    q = np.percentile(x, [25, 75])
+    return 0.741*(q[1] - q[0])
 
 
 def removeFP(values, x, y, order=2, halfWidth=250.0, nIter=3, nSigma=3):
@@ -32,12 +33,12 @@ def removeFP(values, x, y, order=2, halfWidth=250.0, nIter=3, nSigma=3):
 def notEdge(d):
     """The PFI-edge (AG camera) shadowing cut, as set by the environment:
 
-    EDGECUT=cobra (default):  drop every cobra whose patrol region the drp_stella edge model shadows anywhere by more
-                              than 0.25% (d["edge"], thetaphi.core.getEdgeCobras);  this empties ~45-fibre blocks in
-                              the middle of the SM1 and SM3 slits
-    EDGECUT=point:            drop only the points where the model, at the fibre's position in that visit, predicts more
-                              than EDGETHRESH (default 0.0025) shadowing.  The model matches the sky:quartz dips within
-                              each such fibre (slope 1.2 for dips of 1-3%;  2026-12-14)
+    EDGECUT=cobra (default):  drop every cobra whose patrol region the drp_stella edge model shadows anywhere
+                              by more than 0.25% (d["edge"], thetaphi.core.getEdgeCobras);  this empties
+                              ~45-fibre blocks in the middle of the SM1 and SM3 slits
+    EDGECUT=point:            drop only the points where the model, at the fibre's position in that visit,
+                              predicts more than EDGETHRESH (default 0.0025) shadowing.  The model matches the
+                              sky:quartz dips within each such fibre (slope 1.2 for dips of 1-3%;  2026-12-14)
     """
     if os.environ.get("EDGECUT", "cobra") == "cobra":
         return ~d["edge"][None, :]
@@ -51,7 +52,9 @@ def notEdge(d):
 
 def selection(d):
     with np.errstate(invalid="ignore"):
-        scanned = ((d["phiMax"] - d["phiMin"]) >= 90)[None, :] & (d["phis"] >= d["phiMin"]) & (d["phis"] <= d["phiMax"])
-        use = (np.isfinite(d["vals"]) & np.isfinite(d["s"]) & scanned & (np.abs(d["s"]) < 0.2) & (d["status"] == 1)
+        scanned = (((d["phiMax"] - d["phiMin"]) >= 90)[None, :]
+                   & (d["phis"] >= d["phiMin"]) & (d["phis"] <= d["phiMax"]))
+        use = (np.isfinite(d["vals"]) & np.isfinite(d["s"]) & scanned & (np.abs(d["s"]) < 0.2)
+               & (d["status"] == 1)
                & notEdge(d) & (d["bs"] > 1.2) & ~np.isin(d["fiberId"], DUST)[None, :])
     return use
