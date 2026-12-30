@@ -6,9 +6,9 @@ The scripts that turn a skyNorms reduction into the per-run r sky tables read by
 These are the steps of the analysis chain we would rerun at the end of the campaign; the exploratory
 scripts that chose them are not here (see the throughput report, `thetaPhiReport`).
 
-Set up `pfs_pipe2d`, then drp_stella with `FitKernelSkyModelTask` (`fitKernelSky.py`) for the kernel
-fit, i.e. branch `tickets/kernelsky-proto` (not yet pushed; its uncommitted `initialRejThreshold`
-(default 30σ) was used for the Run 31 `31i` tables). `t_skyab.py` and `t_skybeta.py` import the
+Set up `pfs_pipe2d`, then drp_stella branch `tickets/PIPE2D-2065` for the kernel fit
+(`FitKernelSkyModelTask`, `fitKernelSky.py`); its `initialRejThreshold` (default 30σ) was used for the
+Run 31 `31i` tables. `t_skyab.py` and `t_skybeta.py` import the
 `thetaphi` package from `..`. `THETAPHI_REPO` selects the butler repo (default `/work/datastore`), as
 for the rest of `thetaPhi/`. Every script takes the output directory (`OUTDIR`, where all the tables
 live) as its first argument.
