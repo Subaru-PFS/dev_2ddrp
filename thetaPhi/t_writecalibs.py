@@ -100,6 +100,22 @@ from scipy.linalg import cho_factor, cho_solve                    # noqa: E402
 VARIANCES = [S0*varE*W0, S0*varE*(1 - W0)]                         # each term's variance, %^2  # noqa: F821
 
 
+def makeFineQa(ptsAll, predOf, sigma):
+    """The fine layer's QA table:  every point, used (in the training set) or dropped (near a black spot, or
+    clipped);  looPred (from the fibre's points on other nights) is NaN for dropped points"""
+    order = sorted(ptsAll)
+    F = np.concatenate([np.full(len(ptsAll[f]), f) for f in order])
+    V = np.concatenate([ptsAll[f][:, 5] for f in order]).astype(int)
+    used = np.concatenate([ptsAll[f][:, 6] for f in order]) > 0
+    looPred = np.array([predOf.get(int(f)*10**7 + int(v), np.nan) for f, v in zip(F, V)])
+    return calibs.makeThetaPhiFineQa(
+        F, V,
+        np.concatenate([ptsAll[f][:, 2] for f in order]), np.concatenate([ptsAll[f][:, 0] for f in order]),
+        np.concatenate([ptsAll[f][:, 1] for f in order]), np.concatenate([ptsAll[f][:, 3] for f in order]),
+        np.full(len(F), sigma), np.where(used, looPred, np.nan), used=used,
+    )
+
+
 def gpWork(f):
     v = pts[f]  # noqa: F821
     th, ph, dn, e = v[:, 0], v[:, 1], v[:, 2], v[:, 3]
@@ -195,18 +211,7 @@ if __name__ == "__main__":
     fine.writeFits(fineFile)
     key = z["fiberId"].astype(np.int64)*10**7 + z["visit"]
     predOf = dict(zip(key.tolist(), z["predFull"].tolist()))
-    order = sorted(pts)  # noqa: F821
-    F = np.concatenate([np.full(len(pts[f]), f) for f in order])  # noqa: F821
-    V = np.concatenate([pts[f][:, 5] for f in order]).astype(int)  # noqa: F821
-    qa = calibs.makeThetaPhiFineQa(
-        F, V,
-        np.concatenate([pts[f][:, 2] for f in order]),  # noqa: F821
-        np.concatenate([pts[f][:, 0] for f in order]),  # noqa: F821
-        np.concatenate([pts[f][:, 1] for f in order]),  # noqa: F821
-        np.concatenate([pts[f][:, 3] for f in order]),  # noqa: F821
-        np.full(len(F), np.sqrt(N0*varE)),  # noqa: F821
-        np.array([predOf.get(int(f)*10**7 + int(v), np.nan) for f, v in zip(F, V)]),
-    )
+    qa = makeFineQa(ptsAll, predOf, np.sqrt(N0*varE))  # noqa: F821
     qaFile = os.path.join(CALIB_DIR, f"thetaPhiFineQa-{CALIB_DATE}-r.fits")
     qa.writeFits(qaFile)
     print(f"wrote {fineFile} ({os.path.getsize(fineFile)/1e6:.1f} MB:  {len(fine.theta)} points, "

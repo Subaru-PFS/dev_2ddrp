@@ -111,10 +111,11 @@ for run, tag in RUNS.items():
         assert np.array_equal(c["visits"], a["visits"])
         with np.errstate(invalid="ignore"):
             R = np.where((c["moonAlt"] < 0)[:, None], c["cont"] - 100*ALPHA_CONT*a["s"], np.nan)
-    R = np.where(a["bs"] > MINBS, R, np.nan)
-    F = np.array([lessSmooth(R[j], X[j], Y[j], spec) for j in range(len(R))])  # noqa: F821
+    # points near a black spot are kept (for the QA product) but not fitted or used
+    bsOk = a["bs"] > MINBS
+    F = np.array([lessSmooth(R[j], X[j], Y[j], spec, fit=bsOk[j]) for j in range(len(R))])  # noqa: F821
     with np.errstate(all="ignore"):
-        E = F - np.nanmedian(F, axis=0)
+        E = F - np.nanmedian(np.where(bsOk, F, np.nan), axis=0)
     # + Q - Qbar:  the night's quartz reference replaced by the mean of the sets within +-W days
     if QAVG is not None:
         q = np.load(f"{S_DIR}/quartzref_{ARM}{tag}{WAY}all.npz")
@@ -139,12 +140,16 @@ for run, tag in RUNS.items():
         j = np.where(ok[:, i])[0]
         if len(j):
             pts.setdefault(int(fid), []).append(np.c_[a["thetas"][j, i], a["phis"][j, i], d["dayObs"][j],
-                                                      E[j, i], a["ttype"][j, i], a["visits"][j]])
+                                                      E[j, i], a["ttype"][j, i], a["visits"][j], bsOk[j, i]])
 pts = {f: np.concatenate(v) for f, v in pts.items()}
-allE = np.concatenate([v[:, 3] for v in pts.values()])
+allE = np.concatenate([v[v[:, 6] > 0, 3] for v in pts.values()])
 cS = CLIP*rr(allE)  # noqa: F821
 cSlo = CLIPLO*rr(allE)  # noqa: F821
-pts = {f: v[(v[:, 3] < cS) & (v[:, 3] > -cSlo)] for f, v in pts.items()}
+# every point, with column 6 = used (not near a black spot, and not clipped);  pts:  the used points of
+# the fibres with any point not near a black spot
+ptsAll = {f: np.c_[v[:, :6], (v[:, 6] > 0) & (v[:, 3] < cS) & (v[:, 3] > -cSlo)]
+          for f, v in pts.items()}
+pts = {f: ptsAll[f][ptsAll[f][:, 6] > 0, :6] for f, v in pts.items() if (v[:, 6] > 0).any()}
 varE = np.mean(np.concatenate([v[:, 3] for v in pts.values()])**2)
 qpts, varQ = {}, np.nan
 if "B" in VARIANTS:                       # the quartz scans' residuals (r only:  t_quartzresid.py)

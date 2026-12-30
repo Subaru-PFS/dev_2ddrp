@@ -40,9 +40,13 @@ def rr(v):
     return 1.4826*np.median(np.abs(v - np.median(v))) if len(v) else np.nan
 
 
-def lessSmooth(r, x, y, spec, order=4, nIter=3):
-    """r less a robust fit of a polynomial in (x, y) of the given order plus a constant per spectrograph"""
-    ok = np.isfinite(r) & np.isfinite(x) & np.isfinite(y)
+def lessSmooth(r, x, y, spec, order=4, nIter=3, fit=None):
+    """r less a robust fit of a polynomial in (x, y) of the given order plus a constant per spectrograph
+
+    fit:  if given, only these points are fitted, but the result is evaluated at all finite points
+    """
+    good = np.isfinite(r) & np.isfinite(x) & np.isfinite(y)
+    ok = good if fit is None else good & fit
     if ok.sum() < 100:
         return np.full_like(r, np.nan)
     u, v = x/250.0, y/250.0
@@ -55,7 +59,7 @@ def lessSmooth(r, x, y, spec, order=4, nIter=3):
         res = r - A @ c
         s = rr(res[ok])
         use = ok & (np.abs(res) < 4*s)
-    out = np.where(ok, r - A @ c, np.nan)
+    out = np.where(good, r - A @ c, np.nan)
     return out
 
 

@@ -21,14 +21,14 @@ The smooth model (α, the per-fibre polynomial in θ, φ, and γ) is fitted to t
 quartz scans of Runs 26, 28, 29 and 30; δ (each fibre's offset at home) comes from each run's
 home quartzes; the fine layer is a Gaussian process per fibre, fitted to the r sky
 residuals of Runs 28, 30 and 31. The sky tables those residuals come from
-(`skyab_*.npz`, `skydecomp_*.npz`) are made by the sky-subtraction scripts and are
-not built here.
+(`skyab_*.npz`, `skydecomp_*.npz`) are made by the scripts in `skyTables/` (see
+`skyTables/README.md`), which also has the fit of γ's plane.
 
 | script | what it does |
 |---|---|
 | `makeCalibs.sh <tables> <calibdir> [<way>] [<processes>]` | runs the two steps below and writes the calibrations, named by today's date, into `<calibdir>`; refuses to overwrite |
 | `t_finegpfull.py <tables> [<processes>]` | fits the fine layer's GP per fibre and scores it leaving one night out; writes `finegp_full_r<way>.npz` |
-| `t_writecalibs.py <tables> <calibdir> [<processes>]` | fits the smooth model, writes the model, one home file per run and the r fine file, then reads them back and checks them |
+| `t_writecalibs.py <tables> <calibdir> [<processes>]` | fits the smooth model, writes the model, one home file per run, the r fine file and its QA table (every point, with those dropped from the training set marked `used` false), then reads them back and checks them |
 | `t_finegp.py`, `t_skyposrepeat.py` | the fine layer's data selection and kernel; `t_finegpfull.py` and `t_writecalibs.py` run their first parts |
 
 `ARM` and `WAY` (environment) choose the tables; `makeCalibs.sh` sets them.

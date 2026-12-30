@@ -151,8 +151,9 @@ def makeThetaPhiFine(fiberId, points, weights, *, variances, lTheta, lPhi, smoot
     )
 
 
-def makeThetaPhiFineQa(fiberId, visit, dayObs, theta, phi, y, sigma, looPred, source="sky"):
-    """Build a ThetaPhiFineQa from per-point arrays (y, sigma, looPred in %;  dayObs YYYYMMDD)"""
+def makeThetaPhiFineQa(fiberId, visit, dayObs, theta, phi, y, sigma, looPred, source="sky", used=None):
+    """Build a ThetaPhiFineQa from per-point arrays (y, sigma, looPred in %;  dayObs YYYYMMDD;  used:  in the
+    training set, default all)"""
     night = np.array([datetime.date(int(d)//10000, int(d)//100 % 100,
                                     int(d) % 100).isoformat() for d in dayObs])
     num = len(fiberId)
@@ -160,6 +161,7 @@ def makeThetaPhiFineQa(fiberId, visit, dayObs, theta, phi, y, sigma, looPred, so
         fiberId=np.asarray(fiberId, dtype=np.int32), visit=np.asarray(visit, dtype=np.int32), night=night,
         source=np.full(num, source), theta=np.asarray(theta, dtype=np.float32),
         phi=np.asarray(phi, dtype=np.float32), y=(np.asarray(y)/100).astype(np.float32),
-        sigma=(np.asarray(sigma)/100).astype(np.float32), used=np.ones(num, dtype=bool),
+        sigma=(np.asarray(sigma)/100).astype(np.float32),
+        used=np.ones(num, dtype=bool) if used is None else np.asarray(used, dtype=bool),
         looPred=(np.asarray(looPred)/100).astype(np.float32),
     )
